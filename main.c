@@ -142,9 +142,9 @@ void lerArquivo(char *nomeArq)
   }
 
   char palavra[100];
-  Node *atual = NULL; 
+  Node *atual = NULL;
 
-  fscanf(arq, "%s", palavra); 
+  fscanf(arq, "%s", palavra);
 
   while (fscanf(arq, "%s", palavra) == 1)
   {
@@ -155,18 +155,33 @@ void lerArquivo(char *nomeArq)
       int canais;
 
       fscanf(arq, "%s", nome);
-      fscanf(arq, "%s", palavra); 
+      fscanf(arq, "%s", palavra);
       fscanf(arq, "%s", palavra); 
       fscanf(arq, "%f %f %f", &x, &y, &z);
       fscanf(arq, "%s", palavra);
       fscanf(arq, "%d", &canais);
 
+      char ordem[4];
+      int k = 0;
       for (int i = 0; i < canais; i++)
       {
         fscanf(arq, "%s", palavra);
+        if (strstr(palavra, "rotation") != NULL && k < 3)
+        {
+          ordem[k] = palavra[0];
+          k++;
+        }
+      }
+      ordem[k] = '\0';
+
+      char rotOrder = XYZ;
+      for (int i = 0; i < 6; i++)
+      {
+        if (strcmp(ordem, RotNames[i]) == 0)
+          rotOrder = RotOrders[i];
       }
 
-      atual = createNode(nome, atual, canais, XYZ, x, y, z);
+      atual = createNode(nome, atual, canais, rotOrder, x, y, z);
       if (root == NULL)
         root = atual;
     }
@@ -174,8 +189,8 @@ void lerArquivo(char *nomeArq)
     {
       float x, y, z;
       fscanf(arq, "%s", palavra); 
-      fscanf(arq, "%s", palavra);
       fscanf(arq, "%s", palavra); 
+      fscanf(arq, "%s", palavra);
       fscanf(arq, "%f %f %f", &x, &y, &z);
       atual = createNode("End", atual, 0, XYZ, x, y, z);
     }
@@ -189,7 +204,31 @@ void lerArquivo(char *nomeArq)
     }
   }
 
+  float frameTime;
+  fscanf(arq, "%s", palavra);
+  fscanf(arq, "%d", &totalFrames);
+  fscanf(arq, "%s", palavra); 
+  fscanf(arq, "%s", palavra); 
+  fscanf(arq, "%f", &frameTime);
+
+  millis = frameTime * 1000;
+
+  frameData = malloc(totalFrames * sizeof(float *));
+  for (int f = 0; f < totalFrames; f++)
+  {
+    frameData[f] = malloc(totalChannels * sizeof(float));
+    for (int c = 0; c < totalChannels; c++)
+    {
+      fscanf(arq, "%f", &frameData[f][c]);
+    }
+  }
+
   fclose(arq);
+
+  printf("Frames: %d  Canais: %d  millis: %d\n", totalFrames, totalChannels, millis);
+
+  curFrame = 0;
+  apply();
 }
 
 void freeTree()
@@ -299,7 +338,7 @@ int main(int argc, char **argv)
   // Registra a função callback para eventos de movimento do mouse
   glutMotionFunc(move);
 
-  glutTimerFunc(33, timer, 0);
+  glutTimerFunc(millis, timer, 0);
 
   // inicia o tratamento dos eventos
   glutMainLoop();
