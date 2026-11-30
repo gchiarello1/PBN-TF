@@ -1,0 +1,10 @@
+# arquivos gerados pela compilação
+*.o
+*.exe
+build/
+
+# config local do VS Code
+.vscode/
+
+# os ~240 bvh de exemplo (pesados, só servem pra teste)
+bvh/
