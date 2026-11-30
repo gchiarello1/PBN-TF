@@ -32,6 +32,10 @@ char playing = 0;
 
 int millis = 33;
 
+#define PASSOS 4
+char slowMotion = 0;
+int subFrame = 0;
+
 extern const char *RotNames[];
 
 extern const int RotOrders[];
@@ -124,12 +128,54 @@ void applyData(float data[], Node *n)
   }
 }
 
+float difAngulo(float a, float b)
+{
+  float dif = fmodf(b - a + 180.0f, 360.0f);
+  if (dif < 0)
+    dif += 360.0f;
+  return dif - 180.0f;
+}
+
+void applyDataMisturado(float a[], float b[], float t, Node *n)
+{
+  if (n->numChildren == 0)
+    return;
+  for (int c = 0; c < n->channels; c++)
+  {
+    float va = a[dataPos];
+    float vb = b[dataPos];
+    dataPos++;
+
+    if (n->channels == 6 && c < 3)
+      n->channelData[c] = va + (vb - va) * t;
+    else
+      n->channelData[c] = va + difAngulo(va, vb) * t;
+  }
+  Node *ptr = n->children;
+  while (ptr != NULL)
+  {
+    applyDataMisturado(a, b, t, ptr);
+    ptr = ptr->next;
+  }
+}
+
 void apply()
 {
   if (totalFrames == 0)
     return;
   dataPos = 0;
-  applyData(frameData[curFrame], root);
+
+  int temProximo = curFrame + 1 < totalFrames;
+
+  if (slowMotion && subFrame > 0 && temProximo)
+  {
+    float t = (float)subFrame / PASSOS; // 0.25, 0.5, 0.75
+    applyDataMisturado(frameData[curFrame], frameData[curFrame + 1], t, root);
+  }
+  else
+  {
+    applyData(frameData[curFrame], root);
+  }
 }
 
 void lerArquivo(char *nomeArq)
@@ -156,9 +202,9 @@ void lerArquivo(char *nomeArq)
 
       fscanf(arq, "%s", nome);
       fscanf(arq, "%s", palavra);
-      fscanf(arq, "%s", palavra); 
-      fscanf(arq, "%f %f %f", &x, &y, &z);
       fscanf(arq, "%s", palavra);
+      fscanf(arq, "%f %f %f", &x, &y, &z);
+      fscanf(arq, "%s", palavra); // CHANNELS
       fscanf(arq, "%d", &canais);
 
       char ordem[4];
@@ -188,8 +234,8 @@ void lerArquivo(char *nomeArq)
     else if (strcmp(palavra, "End") == 0)
     {
       float x, y, z;
-      fscanf(arq, "%s", palavra); 
-      fscanf(arq, "%s", palavra); 
+      fscanf(arq, "%s", palavra);
+      fscanf(arq, "%s", palavra);
       fscanf(arq, "%s", palavra);
       fscanf(arq, "%f %f %f", &x, &y, &z);
       atual = createNode("End", atual, 0, XYZ, x, y, z);
@@ -207,8 +253,8 @@ void lerArquivo(char *nomeArq)
   float frameTime;
   fscanf(arq, "%s", palavra);
   fscanf(arq, "%d", &totalFrames);
-  fscanf(arq, "%s", palavra); 
-  fscanf(arq, "%s", palavra); 
+  fscanf(arq, "%s", palavra);
+  fscanf(arq, "%s", palavra);
   fscanf(arq, "%f", &frameTime);
 
   millis = frameTime * 1000;
@@ -260,15 +306,23 @@ void freeNode(Node *node)
     freeNode(filho);
   }
   free(node->channelData);
-  free(node);
+  free(node); // por ultimo, o proprio nodo
 }
 
 void timer(int value) {
   if(totalFrames == 0)
     return;
+  
   if(playing) {
-    if (++curFrame >= totalFrames)
+    int passos = curFrame * PASSOS + subFrame;
+    passos += slowMotion ? 1 : PASSOS;
+    curFrame = passos / PASSOS;
+    subFrame = passos % PASSOS;
+    if (curFrame >= totalFrames)
+    {
       curFrame = 0;
+      subFrame = 0;
+    }
     apply();
     glutPostRedisplay();
   }

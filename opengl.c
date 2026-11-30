@@ -16,6 +16,9 @@ extern int curFrame;
 
 extern char playing;
 
+extern char slowMotion;
+extern int subFrame;
+
 const char *RotNames[] = {"XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"};
 
 const int RotOrders[] = {XYZ, XZY, YXZ, YZX, ZXY, ZYX};
@@ -1055,7 +1058,10 @@ void drawFrames() {
   x = 10;
   y = height - 20;
   char buffer[256];
-  sprintf(buffer, "Frame: %d", curFrame);
+  if (slowMotion)
+    sprintf(buffer, "Frame: %d  (camera lenta)", curFrame);
+  else
+    sprintf(buffer, "Frame: %d", curFrame);
   for (int i = 0; i < 2; i++) {
     glColor3fv(colors[i]);
     glWindowPos2i(x, y);
@@ -1223,6 +1229,14 @@ void keyboard(unsigned char key, int x, int y) {
   case 'm':
   case 'M':
     useCharacterModel = !useCharacterModel;
+    glutPostRedisplay();
+    break;
+
+  case '1':
+    slowMotion ^= 1;
+    subFrame = 0;
+    printf("Camera lenta esta %s\n", slowMotion ? "ligada" : "desligada");
+    apply();
     glutPostRedisplay();
     break;
 
