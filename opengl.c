@@ -32,6 +32,9 @@ PFNGLWINDOWPOS2IPROC glWindowPos2i = NULL;
 void freeTree();
 void freeNode(Node *node);
 void apply();
+void mudaSelecao(int delta);
+void alternaCongelamento();
+void textoCongelamento(char *buf);
 
 // Variaveis globais para manipulacao da visualizacao 3D
 int width, height;
@@ -1057,20 +1060,23 @@ void drawFrames() {
   int x, y;
   x = 10;
   y = height - 20;
-  char buffer[256];
+  char buffer[256], linha2[256];
   if (slowMotion)
     sprintf(buffer, "Frame: %d  (camera lenta)", curFrame);
   else
     sprintf(buffer, "Frame: %d", curFrame);
+  textoCongelamento(linha2);
   for (int i = 0; i < 2; i++) {
     glColor3fv(colors[i]);
     glWindowPos2i(x, y);
-    for (int i = 0; i < strlen(buffer); i++)
-      glutBitmapCharacter(GLUT_BITMAP_HELVETICA_18, buffer[i]);
+    for (int k = 0; k < strlen(buffer); k++)
+      glutBitmapCharacter(GLUT_BITMAP_HELVETICA_18, buffer[k]);
+    glWindowPos2i(x, y - 22);
+    for (int k = 0; k < strlen(linha2); k++)
+      glutBitmapCharacter(GLUT_BITMAP_HELVETICA_18, linha2[k]);
     x--;
     y++;
   }
-  // restore projection
   glMatrixMode(GL_PROJECTION);
   glPopMatrix();
   glMatrixMode(GL_MODELVIEW);
@@ -1240,6 +1246,11 @@ void keyboard(unsigned char key, int x, int y) {
     glutPostRedisplay();
     break;
 
+  case '2':
+    alternaCongelamento();
+    glutPostRedisplay();
+    break;
+
   default:
     break;
   }
@@ -1264,11 +1275,11 @@ void arrow_keys(int a_keys, int x, int y) {
     glutPostRedisplay();
     break;
   case GLUT_KEY_UP:
-    //
+    mudaSelecao(1);
     glutPostRedisplay();
     break;
   case GLUT_KEY_DOWN:
-    //
+    mudaSelecao(-1);
     glutPostRedisplay();
     break;
   default:

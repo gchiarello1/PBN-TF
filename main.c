@@ -35,6 +35,10 @@ int millis = 33;
 #define PASSOS 4
 char slowMotion = 0;
 int subFrame = 0;
+Node **joints = NULL;
+int numJoints = 0;
+int sel = 0;
+Node *congelado = NULL;  
 
 extern const char *RotNames[];
 
@@ -110,15 +114,74 @@ Node *createNode(char *name, Node *parent, int numChannels, char rotOrder, float
 // Pos. da aplicacao dos dados
 int dataPos;
 
+// Sobe pelos pais ate a raiz: se encontrar o nodo congelado,
+// este nodo esta dentro da sub-arvore congelada
+int estaCongelado(Node *n)
+{
+  for (Node *p = n; p != NULL; p = p->parent)
+    if (p == congelado)
+      return 1;
+  return 0;
+}
+
+int contaJoints(Node *n)
+{
+  if (n->channels == 0)
+    return 0;
+  int total = 1;
+  for (Node *f = n->children; f != NULL; f = f->next)
+    total += contaJoints(f);
+  return total;
+}
+
+int posJoint;
+void preencheJoints(Node *n)
+{
+  if (n->channels == 0)
+    return;
+  joints[posJoint++] = n;
+  for (Node *f = n->children; f != NULL; f = f->next)
+    preencheJoints(f);
+}
+
+void mudaSelecao(int delta)
+{
+  if (numJoints == 0)
+    return;
+  sel = (sel + delta + numJoints) % numJoints;
+  printf("Selecionado: %s\n", joints[sel]->name);
+}
+
+void alternaCongelamento()
+{
+  if (numJoints == 0)
+    return;
+  if (congelado == joints[sel])
+    congelado = NULL;          // ja estava congelado: solta
+  else
+    congelado = joints[sel];   // congela (ou troca para o novo nodo)
+  apply();
+}
+
+void textoCongelamento(char *buf)
+{
+  if (numJoints == 0)
+    buf[0] = '\0';
+  else
+    sprintf(buf, "Nodo: %s %s", joints[sel]->name,
+            congelado == joints[sel] ? "[CONGELADO]" : "");
+}
+
 void applyData(float data[], Node *n)
 {
-  // printf("%s:\n", n->name);
   if (n->numChildren == 0)
     return;
+  int travado = estaCongelado(n);
   for (int c = 0; c < n->channels; c++)
   {
-    // printf("   %d -> %f\n", c, data[dataPos]);
-    n->channelData[c] = data[dataPos++];
+    if (!travado)
+      n->channelData[c] = data[dataPos];
+    dataPos++;
   }
   Node *ptr = n->children;
   while (ptr != NULL)
@@ -140,11 +203,14 @@ void applyDataMisturado(float a[], float b[], float t, Node *n)
 {
   if (n->numChildren == 0)
     return;
+  int travado = estaCongelado(n);
   for (int c = 0; c < n->channels; c++)
   {
     float va = a[dataPos];
     float vb = b[dataPos];
     dataPos++;
+    if (travado)
+      continue;
 
     if (n->channels == 6 && c < 3)
       n->channelData[c] = va + (vb - va) * t;
@@ -270,6 +336,17 @@ void lerArquivo(char *nomeArq)
   }
 
   fclose(arq);
+  numJoints = contaJoints(root);
+  joints = malloc(numJoints * sizeof(Node *));
+  posJoint = 0;
+  preencheJoints(root);
+
+  for (int i = 0; i < numJoints; i++)
+    if (strstr(joints[i]->name, "Shoulder") != NULL)
+    {
+      sel = i;
+      break;
+    }
 
   printf("Frames: %d  Canais: %d  millis: %d\n", totalFrames, totalChannels, millis);
 
@@ -291,6 +368,10 @@ void freeTree()
       free(dados[f]);
     free(dados);
   }
+  free(joints);
+  joints = NULL;
+  numJoints = 0;
+  congelado = NULL;
 }
 
 void freeNode(Node *node)
