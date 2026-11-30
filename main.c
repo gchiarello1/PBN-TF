@@ -233,33 +233,34 @@ void lerArquivo(char *nomeArq)
 
 void freeTree()
 {
-  freeNode(root);
-  if (frameData != NULL)
+  Node *arvore = root;
+  float **dados = frameData;
+  root = NULL;
+  frameData = NULL;
+
+  freeNode(arvore);
+  if (dados != NULL)
   {
     for (int f = 0; f < totalFrames; f++)
-    {
-      free(frameData[f]);
-    }
-    free(frameData);
+      free(dados[f]);
+    free(dados);
   }
 }
 
 void freeNode(Node *node)
 {
-  // printf("Freeing %s %p\n", node->name,node->children);
   if (node == NULL)
     return;
-  // printf("Freeing children...\n");
-  Node *ptr = node->children;
-  Node *aux;
-  while (ptr != NULL)
+    
+  while (node->children != NULL)
   {
-    aux = ptr->next;
-    freeNode(ptr);
-    ptr = aux;
+    Node *filho = node->children;
+    node->children = filho->next;
+    node->numChildren--;
+    freeNode(filho);
   }
-  // printf("Freeing channel data...\n");
   free(node->channelData);
+  free(node);
 }
 
 void timer(int value) {
