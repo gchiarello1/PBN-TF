@@ -16,3 +16,5 @@ M:          alterna entre o modelo 3D e o esqueleto de cilindros
 2:          congela / solta a sub-árvore da articulação escolhida
 ESC:        libera a memória e sai
 Mouse:	    botão esquerdo gira a câmera, botão direito dá zooms
+
+VIDEO YT: https://youtu.be/gu1Yxy-2rqw?is=INGnoJG9JN8y8wOB
